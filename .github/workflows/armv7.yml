@@ -1,44 +1,26 @@
 name: Android armv7 test
 on: workflow_dispatch
-env:
-  XBUILD_REV: e67b501cbe0e9ca5436c223aa7ec0fe5e27544d1
 jobs:
   armv7:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: "platform-tools platforms;android-33 build-tools;33.0.2"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: armv7-linux-androideabi
       - name: Deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld llvm pkg-config libasound2-dev zstd
-      - name: Install xbuild
-        run: cargo install --git https://github.com/rust-mobile/xbuild --rev "$XBUILD_REV" xbuild
-      - name: classes.dex
+          sudo apt-get install -y --no-install-recommends clang lld llvm pkg-config zstd
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk
+      - name: Build lib armv7
         run: |
-          set -euo pipefail
-          ANDROID_JAR="$ANDROID_HOME/platforms/android-33/android.jar"
-          D8="$ANDROID_HOME/build-tools/33.0.2/d8"
-          mkdir -p /tmp/jc /tmp/dx
-          javac --release 11 -classpath "$ANDROID_JAR" -d /tmp/jc crates/rustudio-android/java/com/logosforgestudios/rustudio/*.java
-          "$D8" --min-api 26 --lib "$ANDROID_JAR" --output /tmp/dx /tmp/jc/com/logosforgestudios/rustudio/*.class
-          cp /tmp/dx/classes.dex crates/rustudio-android/classes.dex
-      - name: Build armv7
-        env:
-          CARGO_PROFILE_RELEASE_LTO: thin
-        run: x build -p rustudio-android --platform android --arch arm --format apk --release
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo ndk -t armeabi-v7a --platform 26 build --release -p rustudio-android
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: armv7-apk
-          path: target/x/release/android/*.apk
+          name: armv7-lib
+          path: target/armv7-linux-androideabi/release/*.so
